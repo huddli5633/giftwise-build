@@ -1,0 +1,6 @@
+{
+  "name": "GiftWise",
+  "description": "A gift-recommendation assistant that helps university students in Canada find thoughtful gifts on a student budget.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
