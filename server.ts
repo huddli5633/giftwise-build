@@ -1,5 +1,6 @@
 import "dotenv/config";
 import express from "express";
+import rateLimit from "express-rate-limit";
 import fs from "fs";
 import http from "http";
 import path from "path";
@@ -93,11 +94,19 @@ function formatApiError(error: unknown): { status: number; message: string } {
       ? Number((error as { status?: unknown }).status)
       : 500;
 
-  if (status === 403 || status === 400) {
+  if (status === 401 || status === 403) {
     return {
       status,
       message:
         "GiftWise could not authenticate the request. Please verify your API key in Settings > Secrets.",
+    };
+  }
+
+  if (status === 400) {
+    return {
+      status: 400,
+      message:
+        "GiftWise couldn't process that request. Please try rephrasing or start a new search.",
     };
   }
 
@@ -136,10 +145,21 @@ function formatApiError(error: unknown): { status: number; message: string } {
 async function startServer() {
   const app = express();
   const PORT = 3000;
+  const MAX_USER_MESSAGE_LENGTH = 2000;
+  const MAX_MODEL_MESSAGE_LENGTH = 8000;
 
+  app.set("trust proxy", 1);
   app.use(express.json({ limit: "1mb" }));
 
-  app.post("/api/chat", async (req, res) => {
+  const chatRateLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    limit: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: "Too many requests, please wait a minute" },
+  });
+
+  app.post("/api/chat", chatRateLimiter, async (req, res) => {
     const body = req.body as { messages?: unknown };
     if (!body || !Array.isArray(body.messages) || body.messages.length === 0) {
       res.status(400).json({ error: "Please provide at least one message." });
@@ -172,7 +192,19 @@ async function startServer() {
           .json({ error: "Each message must include a valid role and non-empty text." });
         return;
       }
-      validatedMessages.push({ role, text: text.trim() });
+      const trimmedText = text.trim();
+      const maxLength =
+        role === "user" ? MAX_USER_MESSAGE_LENGTH : MAX_MODEL_MESSAGE_LENGTH;
+      if (trimmedText.length > maxLength) {
+        res.status(400).json({
+          error:
+            role === "user"
+              ? `Each message must be ${MAX_USER_MESSAGE_LENGTH.toLocaleString()} characters or fewer.`
+              : "A message in the conversation history is too long. Please start a new search.",
+        });
+        return;
+      }
+      validatedMessages.push({ role, text: trimmedText });
     }
 
     res.setHeader("Content-Type", "text/event-stream; charset=utf-8");

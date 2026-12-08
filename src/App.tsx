@@ -53,6 +53,7 @@ export default function App() {
 
   const formRef = useRef<HTMLElement | null>(null);
   const conversationAnchorRef = useRef<HTMLDivElement | null>(null);
+  const lastActionRef = useRef<string | null>(null);
 
   const activeTableMessage = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -68,6 +69,7 @@ export default function App() {
     nextMessages: ConversationMessage[],
     actionKey: string | null = null
   ) => {
+    lastActionRef.current = actionKey;
     setIsLoading(true);
     setActiveAction(actionKey);
     setStreamingText("");
@@ -258,7 +260,7 @@ export default function App() {
 
   const handleRetryLast = () => {
     if (messages.length === 0 || isLoading) return;
-    void requestReply(messages, activeAction);
+    void requestReply(messages, lastActionRef.current);
   };
 
   const handleEditProfile = () => {
@@ -270,6 +272,7 @@ export default function App() {
     setMessages([]);
     setLatestProfileSummary(null);
     setStreamingText("");
+    lastActionRef.current = null;
     setActiveAction(null);
     setError(null);
     formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

@@ -76,7 +76,10 @@ export function ConversationArea({
 
                 {hasTable && isCurrentResultsTable && (
                   <p className="text-sm text-[#44403C] leading-relaxed">
-                    Five gift ideas are displayed in the results section below.
+                    {(() => {
+                      const count = msg.parsed?.cards.length ?? 0;
+                      return `${count} ${count === 1 ? "gift idea is" : "gift ideas are"} displayed in the results section below.`;
+                    })()}
                   </p>
                 )}
 
